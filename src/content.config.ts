@@ -29,6 +29,11 @@ const posts = defineCollection({
       resultHref: z.string().optional(),
       // Box at the end of the post: a sentence and one link.
       cta: z.object({ text: z.string(), label: z.string(), href: z.string() }).optional(),
+      // Dated change note after publication, shown before the contents box,
+      // with an optional link to the section it concerns.
+      update: z
+        .object({ date: z.coerce.date(), text: z.string(), label: z.string().optional(), href: z.string().optional() })
+        .optional(),
       draft: z.boolean().default(false),
     }),
 });

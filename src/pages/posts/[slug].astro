@@ -4,7 +4,7 @@ import { getImage } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import Tags from '../../components/Tags.astro';
 import { SITE_NAME } from '../../data/site';
-import { getPosts, postDate, postHref, readingMinutes, withBase, type Post } from '../../lib/posts';
+import { getPosts, postDate, postHref, readingMinutes, updateDate, withBase, type Post } from '../../lib/posts';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -30,6 +30,7 @@ const { post, newer, older } = Astro.props;
 const { Content, headings } = await render(post);
 const d = post.data;
 const date = postDate(post);
+const updated = d.update ? updateDate(d.update.date) : null;
 const sections = headings.filter((h) => h.depth === 2);
 const card = await getImage({ src: d.cover, width: SOCIAL_WIDTH, format: 'jpg' });
 ---
@@ -48,6 +49,15 @@ const card = await getImage({ src: d.cover, width: SOCIAL_WIDTH, format: 'jpg' }
       {date && <><time datetime={date.iso}>{date.text}</time> · </>}{readingMinutes(post)} min read
     </p>
     <Tags tags={d.tags} />
+
+    {d.update && updated && (
+      <aside class="update" aria-label="Update">
+        <p>
+          <strong>Updated <time datetime={updated.iso}>{updated.text}</time>.</strong> {d.update.text}
+          {d.update.href && d.update.label && <> <a href={d.update.href}>{d.update.label}</a></>}
+        </p>
+      </aside>
+    )}
 
     {sections.length >= MIN_TOC_SECTIONS && (
       <details class="toc" id="contents">

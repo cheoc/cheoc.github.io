@@ -8,15 +8,16 @@ function only1(one: { better: number; worse: number }, two: { better: number; wo
 }
 
 const rows = [
-  { label: 'NIRBENCH PLS (tuned by 5-fold CV)', lower: DL_TALLY.lowerThanPls, one: only1(DL_TALLY.vsPls1, DL_TALLY.vsPls2), two: DL_TALLY.vsPls2 },
-  { label: `Best of NIRBENCH’s ${NIRBENCH_MODELS} models per task`, lower: DL_TALLY.lowerThanBest, one: only1(DL_TALLY.vsBest1, DL_TALLY.vsBest2), two: DL_TALLY.vsBest2 },
+  { label: 'PLS, tuned', lower: DL_TALLY.lowerThanPls, one: only1(DL_TALLY.vsPls1, DL_TALLY.vsPls2), two: DL_TALLY.vsPls2 },
+  { label: 'Causilo 1.5', lower: DL_TALLY.lowerThanCausilo, one: only1(DL_TALLY.vsCausilo1, DL_TALLY.vsCausilo2), two: DL_TALLY.vsCausilo2 },
+  { label: `Best of ${NIRBENCH_MODELS}`, lower: DL_TALLY.lowerThanBest, one: only1(DL_TALLY.vsBest1, DL_TALLY.vsBest2), two: DL_TALLY.vsBest2 },
 ];
 ---
 <div class="table-box" role="region" aria-label="NIRBENCH-DL tally" tabindex="0">
   <table>
     <thead>
       <tr>
-        <th scope="col">Compared with</th>
+        <th scope="col">NIRBENCH model</th>
         <th scope="col" class="num">Pipeline error lower</th>
         <th scope="col" class="num">Beyond 1 SE only</th>
         <th scope="col" class="num">Beyond 2 SE</th>
@@ -39,4 +40,12 @@ const rows = [
   /* The site gives every table's last column 340px for long model text; this
      table's last column holds two chips, so let it shrink on phones. */
   .table-box td:last-child, .table-box th:last-child { min-width: 0; }
+
+  /* Phones: headers wrap and the two chips stack, so all four columns fit
+     342px and the 2 SE verdict is visible without scrolling. */
+  @media (max-width: 560px) {
+    th { white-space: normal; }
+    th, td { padding-inline: 8px; }
+    td.num .chip { display: table; margin: 0 0 4px auto; }
+  }
 </style>

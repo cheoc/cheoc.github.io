@@ -9,58 +9,65 @@ minutes: 18
 cover: ../../assets/posts/nir-automl-71-tasks/cover.png
 coverAlt: "Cartoon of a small robot on a podium next to a bar chart; most bars end below a dashed reference line, two rise above it."
 summary: "I ran the NIR AutoML pipeline on 71 public tasks, 27 of them on the published splits of the NIRBENCH-DL benchmark."
-lede: "I ran the NIR AutoML pipeline on 71 public NIR tasks with a one-hour limit each. 27 come from NIRBENCH-DL, a benchmark that publishes its train/test splits and the errors of 16 models per task, so for those the comparison is like for like. All errors are test RMSE: lower is better."
-result: "On NIRBENCH-DL's own test sets, the NIR AutoML pipeline's error is lower than their tuned PLS on 23 of 27 tasks; beyond two standard errors, 12 lower and 1 higher."
+lede: "I ran the NIR AutoML pipeline on 71 public NIR tasks with a one-hour limit each. 27 come from NIRBENCH-DL, a benchmark that publishes its train/test splits and the test errors of every model it runs, so for those the pipeline is scored on the same test sets. All errors are test RMSE: lower is better."
+result: "On the 27 NIRBENCH-DL test sets, the pipeline's error differs from tuned PLS by more than two standard errors on 13 tasks (12 lower, 1 higher), and from Causilo 1.5 on 10 tasks (6 lower, 4 higher). On the other tasks the gap is within that noise."
 resultHref: "#nirbench-dl-27-tasks-on-the-published-splits"
 cta:
   text: "Interested, have other datasets, found something missing, or want to know more? Get in touch."
   label: Get in touch
   href: /contact/
+update:
+  date: 2026-11-29
+  text: "NIRBENCH-DL added Causilo 1.5 on 27 November, and the tables now include it. It was pointed out that placing the pipeline in NIRBENCH's ranking score is not a fair comparison, so that ranking is removed. Corrections: the post now says that in these runs the reliability flags were computed without TabPFN; NIRBENCH's runtimes now cover the same 27 tasks; two nirs4all results are marked as under investigation. A summary with next steps is added at the end."
+  label: What still compares
+  href: "#what-compares-and-what-does-not"
 ---
 import TallyTable from '../../components/nir71/TallyTable.astro';
 import NirbenchTable from '../../components/nir71/NirbenchTable.astro';
 import OwnResultsTable from '../../components/nir71/OwnResultsTable.astro';
-import RankScoreChart from '../../components/nir71/RankScoreChart.astro';
+import RobustnessTable from '../../components/nir71/RobustnessTable.astro';
 import RuntimeTable from '../../components/nir71/RuntimeTable.astro';
-import { NIRBENCH_MODELS, RANK_SCORE, RUNTIME } from '../../data/nir-benchmark-71';
+import { DL, DL_TALLY, NIRBENCH_GENERATED, NIRBENCH_MODELS, ROBUSTNESS, RUNTIME, SUMMARY } from '../../data/nir-benchmark-71';
+
+export const nirbenchDate = new Date(NIRBENCH_GENERATED).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const robust = Object.fromEntries(ROBUSTNESS.rows.map((r) => [r.model, r]));
+export const nearPct = Math.round((ROBUSTNESS.nearBest - 1) * 100);
 
 ## Why a second run
 
 In my [first NIR post](/posts/nir-automl-benchmark/) only 6 of 15 published results came with a published train/test split. The rest I could not reproduce, so most of that post compared the pipeline's numbers with results that could not be rerun.
 
-[NIRBENCH-DL](https://github.com/DeepLightLab/NIRBENCH_DL_v0.1) fixes that ([live dashboard](https://deeplightlab.github.io/nirbench01/index.html)). It publishes 30 tasks with fixed train/test splits and the test errors of {NIRBENCH_MODELS} models on each: a tuned PLS, 13 deep-learning networks and two tabular foundation models, TabPFN 3.5 and TabICL v2. I ran 27 of the 30; tasks 4, 12 and 14 need a download from Eigenvector that I have not done yet.
+[NIRBENCH-DL](https://github.com/DeepLightLab/NIRBENCH_DL_v0.1) fixes that ([live dashboard](https://deeplightlab.github.io/nirbench01/index.html)). It publishes 30 tasks with fixed train/test splits and the test errors of {NIRBENCH_MODELS} models on each: a tuned PLS, 13 deep-learning networks and three pretrained tabular models, TabPFN 3.5, TabICL v2 and Causilo 1.5. I ran 27 of the 30. Tasks 4, 12 and 14 need a download from Eigenvector that I have not done yet.
 
-I also ran 34 datasets from the [nirs4all dataset collection](https://github.com/GBeurier/nirs4all-datasets) and the 10 datasets of the first post again, on new splits. That makes 71 tasks, one measured property each, and 68 distinct dataset and property pairs: two NIRBENCH tasks repeat first-post data (see below), and NIRBENCH task 21 is task 15 with trimmed, SNV-treated spectra, so the 2021 pear data counts twice in the tally below.
+NIRBENCH asks how well one fixed method generalizes across many tasks. The method stays the same on every task, and only what it learns from each training set changes. The pipeline is not one fixed model in that sense. On each task it searches up to 12 model families and keeps the best one or a mix, so the model it returns differs from task to task. The comparisons below are therefore per task, on the same test sets.
+
+I also ran 34 datasets from the [nirs4all dataset collection](https://github.com/GBeurier/nirs4all-datasets) and the 10 datasets of the first post again, on new splits. That makes 71 tasks, one measured property each, and 68 distinct dataset and property pairs. Two NIRBENCH tasks repeat first-post data (see below). NIRBENCH task 21 is task 15 with trimmed, SNV-treated spectra, so the 2021 pear data counts twice in the tally below.
 
 ## How I ran it
 
-- Every task went through the full NIR AutoML pipeline, not a separate script: upload the spectra, ask for an automatic calibration, score the final model on the held-out test set.
+- Every task went through the full NIR AutoML pipeline, as any upload would. I uploaded the spectra through its API, asked for an automatic calibration and scored the final model on the held-out test set.
 - One hour per task covers the whole search, the outlier decision and the final fit. 26 of the 71 tasks stopped at that limit.
-- The ensemble check changed since the first post. A mix of models is kept only if it beats the single best model by more than one standard error on rows held out from the search (outer folds); that check runs without TabPFN, which joins the mix afterwards with its own weight. Otherwise the single best model is used.
-- The search runs on one PC with an Intel Core i7-4790K (4 cores, 8 threads) and an RTX 5060 Ti. Three model families (SVR, kernel ridge, random forest) are fitted on the GPU.
+- The ensemble check changed since the first post. A mix of models is kept only if it beats the single best model by more than one standard error on rows held out from the search (outer folds). In these runs that check ran without TabPFN, which joined the mix afterwards with its own weight. Otherwise the single best model is used.
+- The search runs on one PC with an Intel Core i7-4790K (4 cores, 8 threads) and an RTX 5060 Ti. Three model families (SVR, kernel ridge, random forest) are fitted on the GPU, and TabPFN runs on it too.
 - The runs took place from 18 to 22 November 2026. The code changed in between, but only in GPU memory handling, SHAP and the upload size limit, not in how models are searched or chosen. 16 tasks I reran on the later code gave the same test error to 4 decimals on 15 of them; one moved by 1.4%.
 
 ## Runtime, and what to expect
 
-Compute is where the NIR AutoML pipeline and NIRBENCH differ most. On the 27 NIRBENCH tasks, the median task trained for {Math.round(RUNTIME.oursMedianSeconds / 60)} minutes (shortest {Math.round(RUNTIME.oursMinSeconds)} s), {RUNTIME.oursTotalHours.toFixed(1)} hours for all 27, on the PC above. NIRBENCH reports wall times per model on an {RUNTIME.theirsHardware}: median {RUNTIME.theirsMedianSeconds.PLSRegression.toFixed(1)} s for PLS including its five-fold search, {RUNTIME.theirsMedianSeconds.TabPFN35.toFixed(1)} s for TabPFN 3.5, {RUNTIME.theirsMedianSeconds.TabICLv2.toFixed(1)} s for TabICL v2 and {Math.round(RUNTIME.theirsMedianSeconds.DeepSpectra)} s for DeepSpectra. The pipeline spends a few hundred times more compute per task than their strongest single models. That is the price of searching and combining many models instead of fitting one, and probably the main reason it can beat each of them; how much the search, the ensemble and TabPFN each add, I have not measured yet.
+On the 27 NIRBENCH tasks, the median task trained for {Math.round(RUNTIME.oursMedianSeconds / 60)} minutes (shortest {Math.round(RUNTIME.oursMinSeconds)} s), {RUNTIME.oursTotalHours.toFixed(1)} hours for all 27, on the PC above. NIRBENCH reports wall times per model on an {RUNTIME.theirsHardware}, median over the same 27 tasks: {RUNTIME.theirsMedianSeconds.PLSRegression.toFixed(1)} s for PLS including its five-fold search, {RUNTIME.theirsMedianSeconds.TabPFN35.toFixed(1)} s for TabPFN 3.5, {RUNTIME.theirsMedianSeconds.TabICLv2.toFixed(1)} s for TabICL v2, {RUNTIME.theirsMedianSeconds.Causilo15.toFixed(1)} s for Causilo 1.5 and {Math.round(RUNTIME.theirsMedianSeconds.DeepSpectra)} s for DeepSpectra. The pipeline spends a few hundred times more compute per task than their strongest single models. Searching and combining many models instead of fitting one costs that much, and it is probably the main reason the pipeline is rarely far from the best of them. I have not yet measured how much the search, the ensemble and TabPFN each add.
 
-What to expect from it: small datasets finish in minutes, large ones use the whole hour. The gain over PLS is about the same at every size.
+Small datasets finish in minutes. Large ones use the whole hour. The gain over PLS is about the same at every size. It would be interesting to see how runs without a time limit compare.
 
 <RuntimeTable />
 
-<p class="note">Median over the tasks in each row; the error columns compare the pipeline's test error with NIRBENCH's PLS and with the best of its {NIRBENCH_MODELS} models. Whether more than one hour would help the large tasks, I have not tested.</p>
+<p class="note">Median over the tasks in each row; the error columns compare the pipeline's test error with NIRBENCH's PLS and with the best of its {NIRBENCH_MODELS} models.</p>
 
 ## NIRBENCH-DL: 27 tasks on the published splits
 
-A test error has noise of its own: a different test set of the same size would give a slightly different error. I count a gap only if it is larger than that noise, one standard error of the RMSE (1/√(2 · test samples)): about 14% with 27 test samples, 2.5% with 800. With 27 comparisons, a few gaps beyond one standard error happen by chance, so the legend below also marks gaps beyond two standard errors. The formula assumes independent test rows; the mango tasks (22–25) hold several spectra per fruit, so their gaps are less certain than the colours show.
+A test error has noise of its own. A different test set of the same size would give a slightly different error. I count a gap only if it is larger than that noise, one standard error of the RMSE (1/√(2 · test samples)). That is about 14% with 27 test samples and 2.5% with 800. With 27 comparisons, a few gaps beyond one standard error happen by chance, so the legend below also marks gaps beyond two standard errors. The formula assumes independent test rows. The mango tasks (22–25) hold several spectra per fruit, so their gaps are less certain than the colours show. Whether the pear tasks (15, 16, 21) do too, I have not checked.
 
 <TallyTable />
 
-The fair comparison is the first row. NIRBENCH tunes its PLS by five-fold cross-validation on the training set, choosing preprocessing and 1–20 latent variables together, as a chemometrician would. "Best of {NIRBENCH_MODELS}" is the lowest test error among {NIRBENCH_MODELS} models per task, picked after seeing the test set, and NIRBENCH's deep-learning models run without hyperparameter tuning. So I do not read the second row as "beats deep learning"; it is a hard bar, not a rival.
-
-NIRBENCH also ranks models by a consistency score: rank the models by test error within each dataset, map each rank to 0–100 (100 × (M − rank) / (M − 1), M models), and average over datasets. Restricting it to the {RANK_SCORE.datasetsShared} datasets I ran barely moves NIRBENCH's own numbers: TabPFN 3.5 {RANK_SCORE.theirs30.TabPFN35.toFixed(1)} on all {RANK_SCORE.datasetsAll} and {RANK_SCORE.theirs27.TabPFN35.toFixed(1)} on {RANK_SCORE.datasetsShared}. With the NIR AutoML pipeline added as a 17th model on those {RANK_SCORE.datasetsShared} datasets, it scores {RANK_SCORE.with.OURS.toFixed(1)}, against TabPFN 3.5 at {RANK_SCORE.with.TabPFN35.toFixed(1)}, TabICL v2 at {RANK_SCORE.with.TabICLv2.toFixed(1)} and PLS at {RANK_SCORE.with.PLSRegression.toFixed(1)}. It is first on {RANK_SCORE.firstPlaces} of the {RANK_SCORE.datasetsShared} datasets and never below rank {RANK_SCORE.worstRank} ({RANK_SCORE.worstTask}). Three limits: {RANK_SCORE.datasetsAll - RANK_SCORE.datasetsShared} of NIRBENCH's {RANK_SCORE.datasetsAll} datasets are missing; the pipeline's error is one run, while their deep-learning and foundation-model errors are means over 10 runs; and I scored these test sets once before changing the search. The score counts only order, so a 1% win counts as much as a 30% one; the chips below show the margins.
-
-<RankScoreChart />
+The first row is the fair comparison. NIRBENCH tunes its PLS by five-fold cross-validation on the training set, choosing preprocessing and 1–20 latent variables together, as a chemometrician would. Like the pipeline, it makes its choices per task from the training rows only. The second row is NIRBENCH's top-ranked model, Causilo 1.5 (Cho et al. 2026), a pretrained tabular model with frozen weights and no tuning, the same on every task. "Best of {NIRBENCH_MODELS}" is the lowest test error among {NIRBENCH_MODELS} models per task, picked after seeing the test set, so no single model can match it on every task.
 
 <ul class="legend" aria-label="How to read the comparison columns">
   <li><span class="chip ours">lower</span>pipeline error lower, beyond 2 SE</li>
@@ -72,37 +79,71 @@ NIRBENCH also ranks models by a consistency score: rank the models by test error
 
 <NirbenchTable />
 
-<p class="note">Published errors: NIRBENCH-DL v0.1 site data generated 14 November 2026, test RMSE in the units of the property. Deep-learning, TabPFN and TabICL errors are means over 10 seeded runs; PLS is one fit; the pipeline's is one run. "Best of {NIRBENCH_MODELS}" names the model with the lowest published test error. Errors are shown with 3 decimals; percentages are computed from the unrounded values. The shaded cell is the lowest error in the row. The model column shows ensemble weights per model family, which add up to 100%; an ensemble can hold several models of one family.</p>
+<p class="note">Published errors: NIRBENCH-DL v0.1 site data generated {nirbenchDate}, test RMSE in the units of the property. Deep-learning, TabPFN, TabICL and Causilo errors are means over 10 seeded runs. PLS is one fit, and the pipeline's is one run. "Best of {NIRBENCH_MODELS}" names the model with the lowest published test error. Errors are shown with 3 decimals. Percentages are computed from the unrounded values. The shaded cell is the lowest error in the row. The model column shows the ensemble weight of each model family, at most four, largest first; "N more" counts the families not shown. An ensemble can hold several models of one family.</p>
+
+### What compares and what does not
+
+The tally and the table above compare per task, on the same test rows. Against Causilo 1.5 the pipeline is close to even. It is lower on {DL_TALLY.lowerThanCausilo} of 27 tasks, and beyond two standard errors {DL_TALLY.vsCausilo2.better} lower and {DL_TALLY.vsCausilo2.worse} higher. The pipeline's error is one run on test sets it was scored on before ([Read with care](#read-with-care)). Causilo's is a mean over 10 seeded runs.
+
+The two differ in the worst case. The table below divides each model's error on a task by the lowest error any of the {ROBUSTNESS.models} got on that task (NIRBENCH's {NIRBENCH_MODELS} and the pipeline). "Within {nearPct}%" counts the tasks where a model is at most {nearPct}% above that lowest error. It shows how far from the best one dataset can land. Which single model generalizes best is NIRBENCH's question, and this table does not answer it. I chose this measure after seeing the results.
+
+<RobustnessTable />
+
+The pipeline's worst task is pear 2019 (×{robust.OURS.worst.toFixed(2)}), where Causilo 1.5 is best. Causilo's worst is ×{robust.Causilo15.worst.toFixed(2)} and TabPFN 3.5's ×{robust.TabPFN35.worst.toFixed(2)}, both on milk protein, where PLS is best. On a typical task the pipeline and Causilo are equally close to the best (median ×{robust.OURS.median.toFixed(2)} and ×{robust.Causilo15.median.toFixed(2)}).
+
+Not compared here:
+
+- NIRBENCH's ranking score, because it ranks single models.
+- A paired test row by row: I found no per-row predictions for Causilo in the NIRBENCH repository or its dashboard data.
+- A fixed recipe built from the pipeline that runs the same on every task, which NIRBENCH's ranking would need.
 
 ## Where the NIR AutoML pipeline loses
 
-- **Milk protein (15% higher than PLS).** NIRBENCH's PLS is the best model here. The pipeline's ensemble has a PLS member (30% of the weight) with 20 components, the cap of the search; more components gained less than 1% in cross-validation, so the cap is not the whole story. The search also stopped at the one-hour limit.
-- **Mango S1 dry matter (6% higher than TabPFN 3.5).** The search stopped at the one-hour limit after 35 trials. On large tasks the time limit, not the method, sets how far the search gets.
-- **Tomato set 4 (18% higher than TabPFN 3.5).** The test set has 27 samples, so 18% is about 1.3 standard errors: possibly noise.
+- **Milk protein (15% higher than PLS).** NIRBENCH's PLS is the best model here. The pipeline's ensemble has a PLS member (30% of the weight) with 20 components, the cap of the search. More components gained less than 1% in cross-validation, so the cap explains little of the gap. The search also stopped at the one-hour limit.
+- **Pear 2019 (40% higher than Causilo 1.5) and pear 2021, SNV (6% higher).** Both stopped at the one-hour limit, and on both the pipeline skipped TabPFN because time ran out, so the mix holds no pretrained model. I have not tested whether that is the cause. On mango S1, TabPFN carries 88% of the weight and the gap is still 10%.
+- **Mango S1 dry matter (10% higher than Causilo 1.5) and mango S3 (5% higher).** The S1 search stopped at the one-hour limit after 35 trials, S3 at the limit too.
+- **Tomato set 4 (27% higher than Causilo 1.5).** The test set has 27 samples, so 27% is just under two standard errors.
+- **Wheat protein, CRAW (3% higher than Causilo 1.5).** Beyond one standard error only. The search stopped at the one-hour limit and, as on the two pear tasks, skipped TabPFN because time ran out.
 
 ## Read with care
 
-- **The test sets are not fresh.** I scored these same NIRBENCH test sets on 14 November and changed the search afterwards. Tecator moisture, for example, went from 0.460 to 0.550. A result tuned against a reused test set is optimistic, even if no single change was aimed at it.
-- **The pipeline flags its own weak models.** It marks a model unreliable when, on rows held out during training, the RPD is below 1.4, the slope of predicted against measured falls outside 0.8–1.2, or the error is more than 1.5 times the cross-validated error. The check does not see the benchmark test set. 11 of the 27 NIRBENCH models carry a flag, including 7 where the pipeline's error is below PLS beyond one standard error (3 beyond two). The flag is in the last column.
-- **Foundation models are on both sides.** NIRBENCH runs two pretrained tabular models with frozen weights: TabPFN 3.5 and TabICL v2 (Qu et al. 2026). TabICL v2 is the best published model on 4 of the 27 tasks (3, 5, 19, 21). The NIR AutoML pipeline uses TabPFN v2 as one member of the ensemble; it carries weight in 40 of the 71 final models.
+- I scored these same NIRBENCH test sets on 14 November and changed the search afterwards, so they are not fresh. Tecator moisture went from 0.460 to 0.550 between the two. A result tuned against a reused test set is optimistic, even if no single change was aimed at it.
+- The pipeline marks a model unreliable when, on rows held out during training, the RPD is below 1.4, the slope of predicted against measured falls outside 0.8–1.2, the error is more than 1.5 times the cross-validated error, or the error's standard deviation across the held-out folds is more than half its mean. The check does not see the benchmark test set. In these runs it also did not see TabPFN: the held-out rows were scored with the mix built without it, while the final model gives TabPFN weight on 40 of the 71 tasks (13 of the 27 NIRBENCH tasks). For those 40, the flag describes a different mix from the one in the tables. 20 of the 39 flagged models are among them. The code has scored TabPFN in this check since 25 November, after these runs. The test errors in the tables come from the final model and are not affected. 11 of the 27 NIRBENCH models carry a flag, including 7 where the pipeline's error is below PLS beyond one standard error (3 beyond two). The flag is in the last column.
+- NIRBENCH runs three pretrained tabular models with frozen weights: TabPFN 3.5, TabICL v2 (Qu et al. 2026) and Causilo 1.5 (Cho et al. 2026). Causilo 1.5 is the best published model on {DL.filter((r) => r.bestModel === 'Causilo15').length} of the 27 tasks. The pipeline also uses one, TabPFN v2, as an ensemble member. It carries weight in 40 of the 71 final models.
 
 ## The 10 datasets of the first post, on new splits
 
-One random split per dataset (seed 42, stratified by the measured value) and one property each. These numbers do not replace the first post's: that post averaged 3 random splits and used the published splits where they existed. Corn protein, for example, is 0.051 here and 0.030 there; with 16 test samples, one split moves the error a lot. Two tasks appear twice in this post. Tecator moisture: 0.550 on NIRBENCH's published split (172 train / 43 test) and 0.512 here on the split used in this post (192 / 48). Wheat protein (handheld): NIRBENCH task 20 uses the same 403 samples, 0.364 on its split (323 / 80) and 0.363 here (322 / 81). Stratifying by the measured value also makes R² and RPD look better than a plain random split would.
+One random split per dataset (seed 42, stratified by the measured value) and one property each. These numbers do not replace the first post's: that post averaged 3 random splits and used the published splits where they existed. Corn protein is 0.051 here and 0.030 there. With 16 test samples, one split moves the error a lot. Two tasks appear twice in this post. Tecator moisture: 0.550 on NIRBENCH's published split (172 train / 43 test) and 0.512 here on the split used in this post (192 / 48). Wheat protein (handheld): NIRBENCH task 20 uses the same 403 samples, 0.364 on its split (323 / 80) and 0.363 here (322 / 81). Stratifying by the measured value can make R² and RPD look better than a plain random split.
 
 <OwnResultsTable set="initial" />
 
 ## 34 nirs4all datasets
 
-Same procedure, own split per dataset. These are harder: leaf and canopy spectra of plants, soils, cocoa, coffee, many with few samples or a property that the spectrum barely carries.
+Same procedure, own split per dataset. These are harder. They include leaf and canopy spectra of plants, soils, cocoa and coffee, many with few samples or a property that the spectrum barely carries.
 
 <OwnResultsTable set="nirs4all" />
 
-<p class="note">RPD: standard deviation of the test values divided by the test error. Above 3 is good for quantitative use, 2–3 is enough for screening, below 2 is weak. Median here: R² 0.747, RPD 2.015. 17 of the 34 are below RPD 2, 5 have a negative R² (worse than predicting the mean), and the pipeline flags 26 of 34 as unreliable. Some of these datasets have published errors, but none on these splits; I will add them, marked indicative, once I have checked each source.</p>
+<p class="note">RPD: standard deviation of the test values divided by the test error. Above 3 is good for quantitative use, 2–3 is enough for screening, below 2 is weak. Median here: R² 0.747, RPD 2.015. 17 of the 34 are below RPD 2, 5 have a negative R² (worse than predicting the mean), and the pipeline flags 26 of 34 as unreliable. Two of the negative R² may be errors on my side and are under investigation. On soil highveld, one test sample (measured pH 4.97, predicted −16.5) carries 95% of the squared error. Without it, the error is 0.396. On mango intact, the predictions barely follow the measured values even on rows held out during training (slope 0.03). Some of these datasets have published errors, but none on these splits. I will add them, marked indicative, once I have checked each source.</p>
 
-## What the run says
+## Summary
 
-On the one benchmark that publishes its splits, a one-hour AutoML run with no hand work has a lower error than a tuned PLS on 19 of 27 tasks beyond one standard error (12 beyond two, against 1 higher), and is lower than or within one standard error of the best of {NIRBENCH_MODELS} models on 24 of 27. On the harder nirs4all collection, the same pipeline produces weak models on half the datasets, and it says so.
+I ran the NIR AutoML pipeline on 71 public tasks with one hour each and no hand work. For each task I uploaded the spectra, asked for an automatic calibration and scored the final model on a held-out test set. The pipeline searched preprocessing and up to 12 model families, decided on outlier removal and kept the best model or a mix. 26 of the 71 runs stopped at the one-hour limit.
+
+On the 27 NIRBENCH-DL tasks the median R² is {SUMMARY.deeplight.medianR2.toFixed(2)} and the median RPD {SUMMARY.deeplight.medianRpd.toFixed(1)}. On the 10 datasets of the first post they are {SUMMARY.initial.medianR2.toFixed(2)} and {SUMMARY.initial.medianRpd.toFixed(1)}. The 34 nirs4all datasets are harder: median R² {SUMMARY.nirs4all.medianR2.toFixed(2)}, RPD {SUMMARY.nirs4all.medianRpd.toFixed(1)}, and {SUMMARY.nirs4all.rpdLow} of 34 below RPD 2. On the NIRBENCH tasks, where published errors exist on the same splits, the pipeline's error is lower than a tuned PLS on {DL_TALLY.vsPls2.better} of 27 beyond two standard errors and higher on {DL_TALLY.vsPls2.worse}, and about even with Causilo 1.5. The pipeline flagged {SUMMARY.total - SUMMARY.initial.reliable - SUMMARY.deeplight.reliable - SUMMARY.nirs4all.reliable} of the 71 models as [unreliable](#read-with-care).
+
+### Why use the pipeline
+
+- No hand work is needed. One upload and at most one hour per task replace the choices a chemometrician makes for a PLS calibration, such as the preprocessing and the number of latent variables.
+- The pipeline is within {nearPct}% of the lowest error on {robust.OURS.nearBest} of the 27 NIRBENCH tasks. Causilo 1.5 is on {robust.Causilo15.nearBest}, PLS on {robust.PLSRegression.nearBest}.
+- On these 27 tasks its largest gap to the best model is ×{robust.OURS.worst.toFixed(2)}, on pear 2019. Causilo 1.5 reaches ×{robust.Causilo15.worst.toFixed(2)} and TabPFN 3.5 ×{robust.TabPFN35.worst.toFixed(2)}, both on milk protein, where PLS is best.
+- Weak models are marked. Across all 71 tasks, each of the 28 models with a test RPD below 2 carried the unreliable flag, which is set from rows held out during training, before the test set is used. 11 of the 43 models with an RPD of 2 or more were flagged too. In these runs the flag was computed without TabPFN (see [Read with care](#read-with-care)).
+
+### Next steps
+
+- Runs on the current code without a time limit, and a measure of what the search, the ensemble and TabPFN each add.
+- One fixed recipe from the pipeline that runs the same on every task, so it can enter NIRBENCH's ranking of single methods.
+- More pretrained models as ensemble members, for example Causilo 1.5. On the two pear tasks where the pipeline is behind, its mix held none.
+- SHAP explanations of the ensembles, checked against PLS regression coefficients, so a chemist can see which wavelengths a model relies on.
 
 ## Data, splits and credits
 

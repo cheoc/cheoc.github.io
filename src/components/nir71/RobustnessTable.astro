@@ -1,0 +1,50 @@
+---
+import { ROBUSTNESS } from '../../data/nir-benchmark-71';
+import { keepName, modelName } from './format';
+
+// Distance from the best per task: model error / lowest error of all models
+// on that task, median and worst case over the NIRBENCH tasks we ran.
+const OURS = 'OURS';
+const OURS_LABEL = 'NIR AutoML pipeline';
+const RATIO_DECIMALS = 2;
+const nearPct = Math.round((ROBUSTNESS.nearBest - 1) * 100);
+
+function times(ratio: number): string {
+  return `×${ratio.toFixed(RATIO_DECIMALS)}`;
+}
+---
+<div class="table-box" role="region" aria-label="Distance from the best model per task" tabindex="0">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Model</th>
+        <th scope="col" class="num">Median<span class="sub">error ÷ best</span></th>
+        <th scope="col" class="num">Worst task<span class="sub">error ÷ best</span></th>
+        <th scope="col" class="num">Within {nearPct}%<span class="sub">of best</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {ROBUSTNESS.rows.map((r) => (
+        <tr>
+          <td>{r.model === OURS ? OURS_LABEL : modelName(r.model)}</td>
+          <td class="num">{times(r.median)}</td>
+          <td class="num">{times(r.worst)}<span class="sub">{keepName(r.worstTask)}</span></td>
+          <td class="num">{r.nearBest} of {ROBUSTNESS.tasks}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  /* The site gives every table's last column 340px for long model text; this
+     table's last column holds a count, so let it shrink on phones. */
+  .table-box td:last-child, .table-box th:last-child { min-width: 0; }
+
+  /* Phones: the worst task's name wraps under its ratio so all four columns
+     fit 342px. */
+  @media (max-width: 560px) {
+    th, td { padding-inline: 8px; }
+    td.num .sub { white-space: normal; }
+  }
+</style>

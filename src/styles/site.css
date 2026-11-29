@@ -112,6 +112,12 @@ main { padding-block: 64px 96px; }
 .lede { margin: 14px 0 0; font-size: 19px; line-height: 1.55; color: var(--muted); }
 .post .meta { margin-top: 16px; font-size: 14px; }
 
+/* Dated change note after publication: same box as Contents, read before it. */
+.update { margin: 28px 0 0; padding: 14px 20px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+.update p { margin: 0; max-width: 68ch; font-size: 15px; line-height: 1.6; color: var(--muted); }
+.update strong { font-weight: 600; color: var(--fg); }
+.update + .toc { margin-top: 12px; }
+
 .toc { margin: 36px 0 0; padding: 16px 20px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
 .toc summary { cursor: pointer; padding-block: 12px; margin-block: -12px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .toc summary span { margin-left: 8px; font-weight: 400; letter-spacing: 0; text-transform: none; }

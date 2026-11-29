@@ -59,6 +59,11 @@ export function postDate(p: Post): { text: string; iso: string } | null {
   return { text: DATE_FORMAT.format(p.data.date), iso: p.data.date.toISOString().slice(0, 10) };
 }
 
+// Printed date of a post's update note.
+export function updateDate(d: Date): { text: string; iso: string } {
+  return { text: DATE_FORMAT.format(d), iso: d.toISOString().slice(0, 10) };
+}
+
 // Reading time from the MDX source: words of prose, ignoring tags and imports.
 const WORDS_PER_MINUTE = 220;
 

@@ -30,11 +30,20 @@ const MODEL_NAMES: Record<string, string> = {
   PLSRegression: 'PLS',
   TabPFN35: 'TabPFN 3.5',
   TabICLv2: 'TabICL v2',
+  Causilo15: 'Causilo 1.5',
   IPA: 'IPA (deep learning)',
 };
 
 export function modelName(id: string): string {
   return MODEL_NAMES[id] ?? id;
+}
+
+// NIRBENCH task names never break inside: "Tomato · set 1" stays on one line,
+// so a narrow column wraps between words, not before "1".
+const NBSP = ' ';
+
+export function keepName(label: string): string {
+  return label.replaceAll(' · ', `${NBSP}·${NBSP}`).replace(/ (\d)/g, `${NBSP}$1`);
 }
 
 // nirs4all task ids -> readable names: "leaf_cabo_pressed" -> "leaf cabo pressed".
